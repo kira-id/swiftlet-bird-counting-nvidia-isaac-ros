@@ -1,0 +1,203 @@
+{
+  "name": "walet_ceklok",
+  "modules": [
+    "//apps/walet_ceklok:walet_ceklok_components",
+    "deepstream",
+    "sight",
+    "viewers"
+  ],
+  "config": {
+    "sibawel": {
+      "SiBawel": {
+        "database_path": "./db/sibawel.db",
+        "server_port": 8765
+      }
+    },
+    "websight": {
+      "WebsightServer": {
+        "port": 3000,
+        "ui_config": {
+          "windows": {
+            "CSI Camera Image": {
+              "renderer": "2d",
+              "channels": [
+                {
+                  "name": "walet_ceklok/csi_camera/viewer/image"
+                }
+              ]
+            },
+            "Background Substraction": {
+              "renderer": "2d",
+              "channels": [
+                {
+                  "name": "walet_ceklok/event_maker/viewer/image"
+                }
+              ]
+            },
+            "Features Extraction": {
+              "renderer": "2d",
+              "channels": [
+                {
+                  "name": "walet_ceklok/feature_extractor/viewer/image"
+                }
+              ]
+            },
+            "Tracking": {
+              "renderer": "2d",
+              "channels": [
+                {
+                  "name": "walet_ceklok/tracker/viewer/image"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "csi_camera": {
+      "camera": {
+        "pipeline": "udpsrc port=51234 socket-timestamp=1 caps=application/x-rtp,media=video,encoding-name=H264,payload=96 ! rtpjitterbuffer ! rtph264depay ! queue ! avdec_h264 output-corrupt=false ! videoconvert ! video/x-raw,format=RGB ! videoconvert ! appsink name=received_image"
+      }
+    }
+  },
+  "graph": {
+    "nodes": [
+      {
+        "name": "csi_camera",
+        "components": [
+          {
+            "name": "MessageLedger",
+            "type": "isaac::alice::MessageLedger"
+          },
+          {
+            "name": "camera",
+            "type": "isaac::deepstream::Pipeline"
+          },
+          {
+            "name": "viewer",
+            "type": "isaac::viewers::ImageViewer"
+          }
+        ]
+      },
+      {
+        "name": "event_maker",
+        "components": [
+          {
+            "name": "MessageLedger",
+            "type": "isaac::alice::MessageLedger"
+          },
+          {
+            "name": "EventMaker",
+            "type": "isaac::EventMaker"
+          },
+          {
+            "name": "viewer",
+            "type": "isaac::viewers::ImageViewer"
+          }
+        ]
+      },
+      {
+        "name": "image_storer",
+        "components": [
+          {
+            "name": "MessageLedger",
+            "type": "isaac::alice::MessageLedger"
+          },
+          {
+            "name": "ImageStorer",
+            "type": "isaac::ImageStorer"
+          }
+        ]
+      },
+      {
+        "name": "feature_extractor",
+        "components": [
+          {
+            "name": "MessageLedger",
+            "type": "isaac::alice::MessageLedger"
+          },
+          {
+            "name": "FeatureExtractor",
+            "type": "isaac::FeatureExtractor"
+          },
+          {
+            "name": "viewer",
+            "type": "isaac::viewers::ImageViewer"
+          }
+        ]
+      },
+      {
+        "name": "tracker",
+        "components": [
+          {
+            "name": "MessageLedger",
+            "type": "isaac::alice::MessageLedger"
+          },
+          {
+            "name": "Tracker",
+            "type": "isaac::Tracker"
+          },
+          {
+            "name": "viewer",
+            "type": "isaac::viewers::ImageViewer"
+          }
+        ]
+      },
+      {
+        "name": "sibawel",
+        "components": [
+          {
+            "name": "MessageLedger",
+            "type": "isaac::alice::MessageLedger"
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "source": "csi_camera/camera/received_image",
+        "target": "csi_camera/viewer/image"
+      },
+      {
+        "source": "csi_camera/camera/received_image",
+        "target": "event_maker/EventMaker/input_image"
+      },
+      {
+        "source": "event_maker/EventMaker/bgs_image",
+        "target": "event_maker/viewer/image"
+      },
+      {
+        "source": "csi_camera/camera/received_image",
+        "target": "image_storer/ImageStorer/input_image"
+      },
+      {
+        "source": "event_maker/EventMaker/beginning_of_frame_sequence",
+        "target": "image_storer/ImageStorer/beginning_of_frame_sequence"
+      },
+      {
+        "source": "csi_camera/camera/received_image",
+        "target": "feature_extractor/FeatureExtractor/input_image"
+      },
+      {
+        "source": "event_maker/EventMaker/bgs_image",
+        "target": "feature_extractor/FeatureExtractor/bgs_image"
+      },
+      {
+        "source": "feature_extractor/FeatureExtractor/features_image",
+        "target": "feature_extractor/viewer/image"
+      },
+      {
+        "source": "feature_extractor/FeatureExtractor/features",
+        "target": "tracker/Tracker/features"
+      },
+      {
+        "source": "csi_camera/camera/received_image",
+        "target": "tracker/Tracker/input_image"
+      },
+      {
+        "source": "tracker/Tracker/tracked_image",
+        "target": "tracker/viewer/image"
+      }
+    ]
+  }
+}
